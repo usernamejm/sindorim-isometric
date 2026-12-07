@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>신도림역 시티 디오라마 · PC & 모바일 산책</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #1c2536;
+    font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10; color: #f4f7fb;
+  }
+  #topLeft {
+    position: absolute; left: 16px; top: 14px;
+    background: rgba(18, 25, 38, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px; padding: 10px 14px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    max-width: calc(100% - 150px);
+  }
+  #topLeft h1 {
+    margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.3px;
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  }
+  .badge {
+    background: #f59e0b; color: #18181b; font-size: 11px; font-weight: 900;
+    padding: 2px 7px; border-radius: 999px;
+  }
+  #topLeft p {
+    margin: 4px 0 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.45;
+  }
+
+  #topRight {
+    position: absolute; right: 16px; top: 14px;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: auto;
+  }
+  .ctrlBtn {
+    background: rgba(18, 25, 38, 0.88); color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 11px; padding: 8px 11px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; transition: 0.15s;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+    white-space: nowrap;
+  }
+  .ctrlBtn:hover { background: #2c3b57; }
+  .ctrlBtn.active { background: #f59e0b; color: #111827; border-color: #fbbf24; }
+
+  #bottomBar {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    background: rgba(18, 25, 38, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px; padding: 7px 16px;
+    font-size: 12px; color: #e2e8f0;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    white-space: nowrap;
+  }
+  #bottomBar span b { color: #fbbf24; }
+
+  #interactBtn {
+    position: fixed; left: 50%; bottom: 155px; transform: translateX(-50%);
+    background: #2563eb; color: #fff; border: 2px solid #93c5fd;
+    border-radius: 999px; padding: 10px 18px; font-size: 13.5px; font-weight: 800;
+    cursor: pointer; display: none; pointer-events: auto; z-index: 25;
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.5);
+    white-space: nowrap;
+  }
+
+  #infoCard {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(320px, calc(100% - 32px));
+    background: rgba(17, 24, 39, 0.96); color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 18px; padding: 18px 20px; z-index: 40;
+    display: none; pointer-events: auto;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+  }
+  #infoCard h3 { margin: 0 0 8px; font-size: 16px; color: #fbbf24; }
+  #infoCard p { margin: 0 0 14px; font-size: 13.5px; line-height: 1.55; color: #cbd5e1; }
+  #infoCard button {
+    width: 100%; background: #2563eb; color: #fff; border: 0; border-radius: 10px;
+    padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+
+  /* Touch Joystick & Mobile Controls */
+  #joyZone {
+    position: fixed; left: 20px; bottom: 24px;
+    width: 114px; height: 114px; border-radius: 50%;
+    background: rgba(15, 23, 42, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    z-index: 20; touch-action: none;
+    backdrop-filter: blur(4px);
+  }
+  #joyStick {
+    position: absolute; left: 50%; top: 50%;
+    width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgba(251, 191, 36, 0.9);
+    border: 2px solid #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    pointer-events: none;
+  }
+
+  #zoomBtns {
+    position: fixed; right: 18px; bottom: 28px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 20;
+  }
+  .zBtn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(18, 25, 38, 0.85); color: #fff;
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    font-size: 20px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  }
+  .zBtn:active { background: #f59e0b; color: #111827; }
+
+  @media (min-width: 769px) {
+    #topRight { flex-direction: row; }
+    #interactBtn { bottom: 68px; }
+    #infoCard { left: auto; right: 20px; top: auto; bottom: 72px; transform: none; }
+  }
+  @media (max-width: 768px) {
+    #bottomBar { display: none; }
+    #topLeft p { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="topLeft">
+    <h1><span class="badge">5번 출구</span> 신도림역 시티 디오라마</h1>
+    <p>이동: <b>W A S D</b> / 방향키 / 좌측 조이스틱 · 시점 이동: <b>드래그</b> · 확대/축소: <b>휠 / 핀치</b></p>
+  </div>
+  <div id="topRight">
+    <button class="ctrlBtn active" id="btnDayNight">🌆 야경/낮 전환</button>
+    <button class="ctrlBtn" id="btnResetCam">🎯 캐릭터 시점</button>
+  </div>
+  <div id="bottomBar">
+    <span>🚇 <b>1·2호선 신도림역 5번 출구</b></span>
+    <span>|</span>
+    <span>🚲 따릉이 거치대 · 옥상 테라스 · 전광판 · 지하철 실시간 운행 중</span>
+  </div>
+</div>
+
+<button id="interactBtn">상호작용</button>
+
+<div id="joyZone"><div id="joyStick"></div></div>
+<div id="zoomBtns">
+  <button class="zBtn" id="btnZoomIn" type="button">+</button>
+  <button class="zBtn" id="btnZoomOut" type="button">−</button>
+</div>
+
+<div id="infoCard">
+  <h3 id="cardTitle">안내</h3>
+  <p id="cardDesc"></p>
+  <button id="closeCard">확인</button>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+});
+
+const TILE_W = 44;
+const TILE_H = 22;
+const Z_SCALE = 26;
+
+let camX = 0, camY = 90, zoom = window.innerWidth < 768 ? 0.85 : 1.05;
+let followPlayer = true;
+let isDusk = true;
+
+function iso(gx, gy, gz = 0) {
+  return {
+    x: (gx - gy) * (TILE_W / 2),
+    y: (gx + gy) * (TILE_H / 2) - gz * Z_SCALE
+  };
+}
+
+function shade(hex, amt) {
+  let num = parseInt(hex.replace('#', ''), 16);
+  let r = Math.min(255, Math.max(0, (num >> 16) + amt));
+  let g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amt));
+  let b = Math.min(255, Math.max(0, (num & 0x0000FF) + amt));
+  return '#' + (0x1000000 + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+
+function drawIsoBox(gx, gy, gz, sx, sy, sz, color, opts = {}) {
+  const p000 = iso(gx, gy, gz);
+  const p100 = iso(gx + sx, gy, gz);
+  const p110 = iso(gx + sx, gy + sy, gz);
+  const p010 = iso(gx, gy + sy, gz);
+
+  const p001 = iso(gx, gy, gz + sz);
+  const p101 = iso(gx + sx, gy, gz + sz);
+  const p111 = iso(gx + sx, gy + sy, gz + sz);
+  const p011 = iso(gx, gy + sy, gz + sz);
+
+  const topCol = opts.topColor || shade(color, isDusk ? 12 : 24);
+  const leftCol = opts.leftColor || shade(color, isDusk ? -14 : -6);
+  const rightCol = opts.rightColor || shade(color, isDusk ? -32 : -24);
+  const strokeCol = opts.stroke || '#1e2636';
+
+  ctx.lineWidth = opts.lineWidth || 1.25;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = strokeCol;
+
+  if (sz > 0) {
+    ctx.fillStyle = leftCol;
+    ctx.beginPath();
+    ctx.moveTo(p010.x, p010.y);
+    ctx.lineTo(p110.x, p110.y);
+    ctx.lineTo(p111.x, p111.y);
+    ctx.lineTo(p011.x, p011.y);
+    ctx.closePath();
+    ctx.fill();
+    if (!opts.noStroke) ctx.stroke();
+
+    ctx.fillStyle = rightCol;
+    ctx.beginPath();
+    ctx.moveTo(p110.x, p110.y);
+    ctx.lineTo(p100.x, p100.y);
+    ctx.lineTo(p101.x, p101.y);
+    ctx.lineTo(p111.x, p111.y);
+    ctx.closePath();
+    ctx.fill();
+    if (!opts.noStroke) ctx.stroke();
+  }
+
+  if (!opts.noTop) {
+    ctx.fillStyle = topCol;
+    ctx.beginPath();
+    ctx.moveTo(p001.x, p001.y);
+    ctx.lineTo(p101.x, p101.y);
+    ctx.lineTo(p111.x, p111.y);
+    ctx.lineTo(p011.x, p011.y);
+    ctx.closePath();
+    ctx.fill();
+    if (!opts.noStroke) ctx.stroke();
+  }
+}
+
+function drawTree(gx, gy, gz, scale = 1, isPine = true) {
+  const base = iso(gx, gy, gz);
+  ctx.save();
+  ctx.translate(base.x, base.y);
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(2, 2, 14, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#5c4033';
+  ctx.strokeStyle = '#1e2636';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(-3, -16, 6, 16);
+  ctx.strokeRect(-3, -16, 6, 16);
+
+  if (isPine) {
+    const tiers = [
+      { y: -14, w: 18, h: 18, col: '#2d5a43' },
+      { y: -25, w: 14, h: 16, col: '#366b4f' },
+      { y: -35, w: 10, h: 14, col: '#427d5d' }
+    ];
+    tiers.forEach(t => {
+      ctx.fillStyle = t.col;
+      ctx.beginPath();
+      ctx.moveTo(-t.w, t.y);
+      ctx.lineTo(t.w, t.y);
+      ctx.lineTo(0, t.y - t.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+  } else {
+    const puffs = [
+      { x: -8, y: -22, r: 10, col: '#3b6e52' },
+      { x: 8, y: -21, r: 9, col: '#2f5942' },
+      { x: 0, y: -30, r: 12, col: '#498262' }
+    ];
+    puffs.forEach(p => {
+      ctx.fillStyle = p.col;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+  ctx.restore();
+}
+
+function drawBike(gx, gy, gz) {
+  const p = iso(gx, gy, gz);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.strokeStyle = '#1e2636';
+  ctx.lineWidth = 1.3;
+
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(-2, -10, 4, 10);
+  ctx.strokeRect(-2, -10, 4, 10);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.beginPath(); ctx.arc(-6, -3, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(6, -4, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.strokeStyle = '#22c55e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-6, -3); ctx.lineTo(0, -9); ctx.lineTo(6, -4);
+  ctx.moveTo(0, -9); ctx.lineTo(-2, -13);
+  ctx.moveTo(5, -5); ctx.lineTo(4, -13);
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#1e2636';
+  ctx.lineWidth = 1;
+  ctx.fillRect(3, -12, 5, 4);
+  ctx.strokeRect(3, -12, 5, 4);
+
+  ctx.restore();
+}
+
+function drawLamp(gx, gy, gz) {
+  const p = iso(gx, gy, gz);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.strokeStyle = '#1e2636';
+  ctx.lineWidth = 1.2;
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(-1.5, -28, 3, 28);
+  ctx.strokeRect(-1.5, -28, 3, 28);
+
+  if (isDusk) {
+    const grad = ctx.createRadialGradient(0, -31, 1, 0, -31, 22);
+    grad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+    grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, -31, 22, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.fillStyle = isDusk ? '#fef08a' : '#e2e8f0';
+  ctx.beginPath(); ctx.arc(0, -31, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawPerson(gx, gy, gz, opts = {}) {
+  const p = iso(gx, gy, gz);
+  const bob = opts.moving ? Math.abs(Math.sin(opts.walkPhase || 0)) * 2.5 : 0;
+  ctx.save();
+  ctx.translate(p.x, p.y - bob);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, bob + 1, 7, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#1e2636';
+  ctx.lineWidth = 1.2;
+
+  const swing = opts.moving ? Math.sin(opts.walkPhase || 0) * 2.5 : 0;
+  ctx.fillStyle = opts.pants || '#293548';
+  ctx.fillRect(-3.5, -7 + swing * 0.4, 3, 7);
+  ctx.strokeRect(-3.5, -7 + swing * 0.4, 3, 7);
+  ctx.fillRect(0.5, -7 - swing * 0.4, 3, 7);
+  ctx.strokeRect(0.5, -7 - swing * 0.4, 3, 7);
+
+  ctx.fillStyle = opts.coat || '#3b82f6';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-5, -16, 10, 10, 2);
+  else ctx.rect(-5, -16, 10, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fcd5b5';
+  ctx.beginPath();
+  ctx.arc(0, -21, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = opts.hair || '#2d2420';
+  ctx.beginPath();
+  ctx.arc(0, -22.2, 5.4, Math.PI, 0);
+  ctx.fill();
+  ctx.stroke();
+
+  if (opts.isPlayer) {
+    const pulse = Math.sin(performance.now() * 0.006) * 2;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(0, -31 + pulse);
+    ctx.lineTo(-4, -36 + pulse);
+    ctx.lineTo(4, -36 + pulse);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+let trainOffset = 0;
+function drawSubwayTrain(gx, gy, gz) {
+  drawIsoBox(gx, gy, gz, 1.4, 3.2, 1.35, '#cbd5e1', {
+    topColor: '#e2e8f0',
+    leftColor: '#94a3b8',
+    rightColor: '#cbd5e1'
+  });
+
+  const f0 = iso(gx + 1.4, gy + 3.2, gz + 0.45);
+  const f1 = iso(gx, gy + 3.2, gz + 0.45);
+  const f2 = iso(gx, gy + 3.2, gz + 0.65);
+  const f3 = iso(gx + 1.4, gy + 3.2, gz + 0.65);
+  ctx.fillStyle = '#16a34a';
+  ctx.beginPath();
+  ctx.moveTo(f0.x, f0.y); ctx.lineTo(f1.x, f1.y); ctx.lineTo(f2.x, f2.y); ctx.lineTo(f3.x, f3.y);
+  ctx.closePath(); ctx.fill();
+
+  const w0 = iso(gx + 1.25, gy + 3.21, gz + 0.72);
+  const w1 = iso(gx + 0.15, gy + 3.21, gz + 0.72);
+  const w2 = iso(gx + 0.15, gy + 3.21, gz + 1.18);
+  const w3 = iso(gx + 1.25, gy + 3.21, gz + 1.18);
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(w0.x, w0.y); ctx.lineTo(w1.x, w1.y); ctx.lineTo(w2.x, w2.y); ctx.lineTo(w3.x, w3.y);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawMainSkyscraper() {
+  drawIsoBox(-5.5, -5.5, 0, 5.5, 5.5, 3.2, '#e2e8f0');
+
+  const towerX = -5.2, towerY = -5.2, w = 4.6, d = 4.6, baseZ = 3.2, floors = 13;
+  const floorH = 0.78;
+  const totalH = floors * floorH;
+
+  drawIsoBox(towerX, towerY, baseZ, w, d, totalH, '#2b4c5e', {
+    leftColor: '#264657',
+    rightColor: '#1c3542'
+  });
+
+  for (let fl = 0; fl < floors; fl++) {
+    const z0 = baseZ + fl * floorH + 0.16;
+    const z1 = z0 + 0.44;
+    const litBand = (fl === 2 || fl === 3 || fl === 6 || fl === 7 || fl === 10);
+
+    for (let i = 0; i < 6; i++) {
+      const x0 = towerX + 0.25 + i * 0.7;
+      const x1 = x0 + 0.52;
+      const p0 = iso(x0, towerY + d, z0);
+      const p1 = iso(x1, towerY + d, z0);
+      const p2 = iso(x1, towerY + d, z1);
+      const p3 = iso(x0, towerY + d, z1);
+
+      const isLit = isDusk ? (litBand || ((fl + i) % 4 === 0)) : false;
+      ctx.fillStyle = isLit ? '#fde047' : '#3d687d';
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    for (let j = 0; j < 6; j++) {
+      const y0 = towerY + 0.25 + j * 0.7;
+      const y1 = y0 + 0.52;
+      const p0 = iso(towerX + w, y1, z0);
+      const p1 = iso(towerX + w, y0, z0);
+      const p2 = iso(towerX + w, y0, z1);
+      const p3 = iso(towerX + w, y1, z1);
+
+      const isLit = isDusk ? (litBand || ((fl + j) % 3 === 0)) : false;
+      ctx.fillStyle = isLit ? '#facc15' : '#2c4e61';
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  drawIsoBox(-5.2, 0.0, 0, 4.4, 2.3, 2.5, '#f1f5f9');
+  const b0 = iso(-4.6, 2.31, 0.85);
+  const b1 = iso(-2.7, 2.31, 0.85);
+  const b2 = iso(-2.7, 2.31, 2.15);
+  const b3 = iso(-4.6, 2.31, 2.15);
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(b3.x, b3.y); ctx.closePath();
+  ctx.fill(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.stroke();
+
+  const bc = iso(-3.65, 2.32, 1.5);
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(bc.x + 8, bc.y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('SINDORIM', bc.x - 32, bc.y - 2);
+
+  const sPos = iso(-0.78, 1.15, 1.55);
+  ctx.save();
+  ctx.translate(sPos.x, sPos.y);
+  ctx.transform(1, -0.5, 0, 1, 0, 0);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('신도림역', 0, 0);
+  ctx.font = '9px sans-serif';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('(Sindorim Station)', 0, 11);
+  ctx.restore();
+
+  drawIsoBox(-0.6, -2.6, 0, 3.2, 2.4, 2.7, '#f8fafc');
+  const tPos = iso(0.95, -0.18, 1.65);
+  ctx.save();
+  ctx.translate(tPos.x, tPos.y);
+  ctx.transform(1, 0.5, 0, 1, 0, 0);
+  ctx.fillStyle = '#4a3525';
+  ctx.fillRect(-26, -12, 52, 24);
+  ctx.strokeStyle = '#1e2636'; ctx.lineWidth = 1; ctx.strokeRect(-26, -12, 52, 24);
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 8px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('THE SAINT', 0, 3);
+  ctx.restore();
+
+  drawTree(-4.2, 1.1, 2.5, 0.72, true);
+  drawTree(-3.0, 1.2, 2.5, 0.68, true);
+  drawTree(-1.8, 1.1, 2.5, 0.74, true);
+  drawTree(0.4, -1.4, 2.7, 0.7, true);
+  drawTree(1.7, -1.5, 2.7, 0.72, true);
+}
+
+function drawLeftStairs() {
+  drawIsoBox(-7.8, 0.2, 0, 2.6, 2.2, 1.7, '#e2e8f0');
+  drawIsoBox(-7.8, 2.3, 1.7, 2.6, 0.1, 0.45, '#cbd5e1');
+
+  const steps = 10;
+  for (let i = 0; i < steps; i++) {
+    const sy = 2.4 + i * 0.28;
+    const sz = 1.7 - (i + 1) * (1.7 / steps);
+    drawIsoBox(-7.3, sy, 0, 1.9, 0.3, sz, '#cbd5e1', {
+      topColor: '#f1f5f9',
+      leftColor: '#94a3b8',
+      rightColor: '#64748b'
+    });
+  }
+  drawIsoBox(-7.45, 2.4, 0, 0.15, 2.8, 0.35, '#94a3b8');
+  drawIsoBox(-5.4, 2.4, 0, 0.15, 2.8, 0.35, '#94a3b8');
+}
+
+function drawExit5AndRightStairs() {
+  drawIsoBox(2.6, -2.5, 0, 2.1, 2.4, 2.1, '#e2e8f0');
+  const steps = 9;
+  for (let i = 0; i < steps; i++) {
+    const sy = -0.1 + i * 0.3;
+    const sz = 2.1 - (i + 1) * (2.1 / steps);
+    drawIsoBox(2.7, sy, 0, 1.6, 0.32, sz, '#cbd5e1', {
+      topColor: '#f1f5f9',
+      leftColor: '#94a3b8',
+      rightColor: '#64748b'
+    });
+  }
+
+  drawIsoBox(1.8, 2.8, 0, 3.2, 2.4, 1.45, '#f1f5f9');
+  drawIsoBox(1.9, 2.9, 0.02, 3.0, 2.2, 0.05, '#94a3b8');
+  drawSubwayTrain(3.3, 3.0 + Math.sin(trainOffset) * 0.15, 0.08);
+
+  for (let g = 0; g < 3; g++) {
+    drawIsoBox(2.15 + g * 0.38, 4.3, 0.08, 0.16, 0.45, 0.45, '#475569');
+  }
+
+  drawIsoBox(1.85, 5.15, 1.05, 2.9, 0.16, 0.45, '#3b2f2f');
+  const hPos = iso(3.3, 5.33, 1.25);
+  ctx.save();
+  ctx.translate(hPos.x, hPos.y);
+  ctx.transform(1, -0.5, 0, 1, 0, 0);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(-34, -8, 13, 13);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('5', -27.5, 2);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText('신도림역', 6, 2);
+  ctx.restore();
+
+  const px = 4.9, py = 1.6;
+  drawIsoBox(px, py, 0, 0.85, 0.85, 3.6, '#1e3a8a', {
+    topColor: '#2563eb',
+    leftColor: '#1d4ed8',
+    rightColor: '#1e3a8a'
+  });
+  drawIsoBox(px - 0.01, py - 0.01, 2.75, 0.87, 0.87, 0.72, '#facc15', { noTop: true });
+  drawIsoBox(px - 0.01, py - 0.01, 0.15, 0.87, 0.87, 0.65, '#facc15', { noTop: true });
+
+  const pl = iso(px + 0.42, py + 0.87, 1.85);
+  ctx.save();
+  ctx.translate(pl.x, pl.y);
+  ctx.transform(1, 0.5, 0, 1, 0, 0);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('5', 0, -24);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('신', 0, -6);
+  ctx.fillText('도', 0, 6);
+  ctx.fillText('림', 0, 18);
+  ctx.fillText('역', 0, 30);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.fillText('EXIT 5', 0, 48);
+  ctx.restore();
+
+  const pr = iso(px + 0.87, py + 0.42, 1.85);
+  ctx.save();
+  ctx.translate(pr.x, pr.y);
+  ctx.transform(1, -0.5, 0, 1, 0, 0);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('5', 0, -24);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('신', 0, -6);
+  ctx.fillText('도', 0, 6);
+  ctx.fillText('림', 0, 18);
+  ctx.fillText('역', 0, 30);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.fillText('EXIT 5', 0, 48);
+  ctx.restore();
+}
+
+function drawSurroundingBuildings() {
+  const shops = [
+    { x: -11.5, y: -3.5, w: 2.3, d: 2.2, h: 2.6, col: '#d6c7b2', sign: '#2563eb' },
+    { x: -11.5, y: -1.1, w: 2.3, d: 2.1, h: 2.4, col: '#cbd5e1', sign: '#dc2626' },
+    { x: -11.5, y: 1.2, w: 2.3, d: 2.1, h: 2.2, col: '#e2d4c0', sign: '#d97706' }
+  ];
+  shops.forEach(s => {
+    drawIsoBox(s.x, s.y, 0, s.w, s.d, s.h, s.col);
+    drawIsoBox(s.x + s.w, s.y + 0.2, 0.85, 0.15, s.d - 0.4, 0.35, s.sign);
+  });
+
+  drawIsoBox(0.8, -8.5, 0, 4.8, 4.2, 8.5, '#4b6577', {
+    leftColor: '#3f5768',
+    rightColor: '#2f4352'
+  });
+  for (let z = 0.6; z < 8.0; z += 0.85) {
+    drawIsoBox(0.8, -4.29, z, 4.8, 0.02, 0.45, isDusk ? '#93c5fd' : '#bae6fd', { noTop: true, noStroke: true });
+    drawIsoBox(5.61, -8.5, z, 0.02, 4.2, 0.45, isDusk ? '#60a5fa' : '#7dd3fc', { noTop: true, noStroke: true });
+  }
+}
+
+function drawGroundAndProps() {
+  drawIsoBox(-12.5, -9.5, -0.25, 19.5, 17.5, 0.25, '#475569');
+
+  drawIsoBox(-12.2, 3.6, -0.02, 4.2, 4.2, 0.03, '#334155', { noStroke: true });
+  for (let c = 0; c < 5; c++) {
+    drawIsoBox(-11.6 + c * 0.72, 4.3, 0.01, 0.36, 1.3, 0.01, '#f8fafc', { noStroke: true });
+  }
+
+  drawIsoBox(-8.0, -5.8, 0, 14.5, 13.5, 0.04, '#cbd5e1', {
+    topColor: '#dce4ee',
+    leftColor: '#94a3b8',
+    rightColor: '#64748b'
+  });
+
+  ctx.strokeStyle = 'rgba(71, 85, 105, 0.22)';
+  ctx.lineWidth = 1;
+  for (let gx = -8; gx <= 6; gx += 1) {
+    const a = iso(gx, -5.5, 0.045);
+    const b = iso(gx, 7.5, 0.045);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  for (let gy = -5; gy <= 7; gy += 1) {
+    const a = iso(-8, gy, 0.045);
+    const b = iso(6.5, gy, 0.045);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+
+  for (let ty = 5.4; ty <= 7.2; ty += 0.35) {
+    drawIsoBox(2.8, ty, 0.045, 0.75, 0.26, 0.01, '#eab308', { noStroke: true });
+  }
+  for (let tx = 0.2; tx <= 2.8; tx += 0.35) {
+    drawIsoBox(tx, 6.8, 0.045, 0.26, 0.55, 0.01, '#eab308', { noStroke: true });
+  }
+
+  drawIsoBox(-0.6, 5.2, 0.04, 0.14, 1.6, 1.35, '#334155');
+  drawIsoBox(-0.52, 5.3, 0.35, 0.05, 1.4, 0.9, '#f8fafc', { topColor: '#fff', leftColor: '#e0f2fe', rightColor: '#bae6fd' });
+}
+
+const player = {
+  x: -1.8, y: 5.8, z: 0.04,
+  coat: '#2563eb', pants: '#1e293b', hair: '#27201c',
+  moving: false, walkPhase: 0, isPlayer: true
+};
+
+const npcs = [
+  { x: -6.3, y: 2.9, z: 1.0, coat: '#475569', pants: '#1e293b', hair: '#3b2f2f', name: '출근길 직장인' },
+  { x: -3.2, y: 4.9, z: 0.04, coat: '#c2410c', pants: '#334155', hair: '#4a3525', name: '역 앞 약속 시민' },
+  { x: -2.6, y: 5.1, z: 0.04, coat: '#d97706', pants: '#1e293b', hair: '#292524', name: '역 앞 약속 시민' },
+  { x: 1.2, y: 6.4, z: 0.04, coat: '#1d4ed8', pants: '#334155', hair: '#1c1917', name: '가족 나들이객' },
+  { x: 1.6, y: 6.5, z: 0.04, coat: '#db2777', pants: '#475569', hair: '#451a03', name: '가족 나들이객' },
+  { x: 3.4, y: 1.2, z: 1.1, coat: '#78350f', pants: '#1e293b', hair: '#292524', name: '육교 계단 행인' }
+];
+
+const spots = [
+  {
+    id: 'exit5', x: 3.2, y: 5.6, radius: 1.5,
+    label: '🚇 신도림역 5번 출구 안내',
+    title: '🚇 1·2호선 신도림역 5번 출구',
+    desc: '하루 수십만 명이 오가는 서울 서남권 최대 환승 거점입니다. 계단 아래 승강장에서는 2호선 순환열차가 정차해 있습니다.'
+  },
+  {
+    id: 'bikes', x: -5.4, y: 6.3, radius: 1.7,
+    label: '🚲 따릉이 대여소 확인',
+    title: '🚲 신도림역 5번 출구 앞 따릉이 거치대',
+    desc: '현재 7대의 공공자전거가 거치되어 있습니다. 안양천이나 도림천 자전거길로 바로 연결됩니다.'
+  },
+  {
+    id: 'map', x: -0.3, y: 6.0, radius: 1.4,
+    label: '🗺️ 역세권 주변 안내도 보기',
+    title: '🗺️ 신도림 역세권 복합단지 안내도',
+    desc: '초고층 주상복합·백화점·테크노마트·공원 테라스가 육교와 지하 보도로 입체적으로 연결되어 있습니다.'
+  },
+  {
+    id: 'plaza', x: -3.2, y: 4.5, radius: 1.4,
+    label: '🏢 복합건물 전광판 & 테라스',
+    title: '🏢 신도림 복합건물 & 옥상 정원 테라스',
+    desc: '저층부 상업시설 옥상에는 사계절 푸른 소나무 테라스가 조성되어 있고, 대형 미디어 전광판이 광장을 비춥니다.'
+  }
+];
+
+let activeSpot = null;
+const interactBtn = document.getElementById('interactBtn');
+const infoCard = document.getElementById('infoCard');
+const cardTitle = document.getElementById('cardTitle');
+const cardDesc = document.getElementById('cardDesc');
+
+function openSpot(spot) {
+  if (!spot) return;
+  cardTitle.textContent = spot.title;
+  cardDesc.textContent = spot.desc;
+  infoCard.style.display = 'block';
+}
+interactBtn.onclick = () => openSpot(activeSpot);
+interactBtn.addEventListener('touchend', e => { e.preventDefault(); openSpot(activeSpot); }, { passive: false });
+document.getElementById('closeCard').onclick = () => { infoCard.style.display = 'none'; };
+
+// Keyboard Controls
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE' && activeSpot) {
+    if (infoCard.style.display === 'block') infoCard.style.display = 'none';
+    else openSpot(activeSpot);
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Touch Joystick Controls (Mobile)
+let joyScreenX = 0, joyScreenY = 0, joyTouchId = null;
+const joyZone = document.getElementById('joyZone');
+const joyStick = document.getElementById('joyStick');
+
+function updateJoystick(clientX, clientY) {
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const maxR = 38;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyScreenX = dx / maxR;
+  joyScreenY = dy / maxR;
+}
+
+joyZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joyTouchId = t.identifier;
+  updateJoystick(t.clientX, t.clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joyTouchId) {
+      updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+    }
+  }
+}, { passive: false });
+
+function endJoystick(e) {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joyTouchId) {
+      joyTouchId = null;
+      joyScreenX = 0;
+      joyScreenY = 0;
+      joyStick.style.transform = 'translate(0, 0)';
+    }
+  }
+}
+joyZone.addEventListener('touchend', endJoystick);
+joyZone.addEventListener('touchcancel', endJoystick);
+
+// Mouse Drag & Wheel Zoom (PC)
+let dragging = false, lastMX = 0, lastMY = 0;
+canvas.addEventListener('mousedown', e => {
+  dragging = true; lastMX = e.clientX; lastMY = e.clientY;
+  followPlayer = false;
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  camX -= (e.clientX - lastMX) / zoom;
+  camY -= (e.clientY - lastMY) / zoom;
+  lastMX = e.clientX; lastMY = e.clientY;
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = Math.min(2.2, Math.max(0.55, zoom - e.deltaY * 0.001));
+}, { passive: false });
+
+// Touch Pan & Pinch Zoom on Canvas (Mobile)
+let panTouchId = null, lastTX = 0, lastTY = 0;
+let initialPinchDist = 0, initialZoom = zoom;
+
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    panTouchId = t.identifier;
+    lastTX = t.clientX;
+    lastTY = t.clientY;
+    followPlayer = false;
+  } else if (e.touches.length === 2) {
+    panTouchId = null;
+    initialPinchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    initialZoom = zoom;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && panTouchId !== null) {
+    const t = e.touches[0];
+    camX -= (t.clientX - lastTX) / zoom;
+    camY -= (t.clientY - lastTY) / zoom;
+    lastTX = t.clientX;
+    lastTY = t.clientY;
+  } else if (e.touches.length === 2 && initialPinchDist > 0) {
+    const curDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    zoom = Math.min(2.2, Math.max(0.55, initialZoom * (curDist / initialPinchDist)));
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => {
+  panTouchId = null;
+  initialPinchDist = 0;
+});
+
+// UI Buttons
+document.getElementById('btnDayNight').onclick = function() {
+  isDusk = !isDusk;
+  this.classList.toggle('active', isDusk);
+};
+document.getElementById('btnResetCam').onclick = () => {
+  followPlayer = true;
+  zoom = window.innerWidth < 768 ? 0.95 : 1.1;
+};
+document.getElementById('btnZoomIn').onclick = () => {
+  zoom = Math.min(2.2, zoom + 0.18);
+};
+document.getElementById('btnZoomOut').onclick = () => {
+  zoom = Math.max(0.55, zoom - 0.18);
+};
+
+let busT = 0;
+function drawVehicles() {
+  const by = 4.2 + ((busT * 1.4) % 4.0) - 1.5;
+  drawIsoBox(-10.8, by, 0.05, 1.15, 2.3, 1.15, '#2563eb', {
+    topColor: '#3b82f6', leftColor: '#1d4ed8', rightColor: '#1e40af'
+  });
+  const ty = 6.2 - ((busT * 1.8) % 4.2);
+  drawIsoBox(-9.1, ty, 0.05, 0.9, 1.5, 0.62, '#f59e0b', {
+    topColor: '#fbbf24', leftColor: '#d97706', rightColor: '#b45309'
+  });
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  trainOffset += dt * 1.5;
+  busT += dt;
+
+  // Screen-space input vector (combining keyboard & mobile joystick)
+  let sx = 0, sy = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) sy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) sy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) sx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) sx += 1;
+  sx += joyScreenX;
+  sy += joyScreenY;
+
+  const mag = Math.hypot(sx, sy);
+  if (mag > 0.08) {
+    const nxIn = mag > 1 ? sx / mag : sx;
+    const nyIn = mag > 1 ? sy / mag : sy;
+    // Convert screen direction to isometric grid direction
+    const ix = nxIn + nyIn;
+    const iy = nyIn - nxIn;
+    const iMag = Math.hypot(ix, iy) || 1;
+    const spd = (keys['ShiftLeft'] || keys['ShiftRight']) ? 4.4 : 2.8;
+
+    player.x = Math.max(-7.5, Math.min(5.6, player.x + (ix / iMag) * spd * dt));
+    player.y = Math.max(2.7, Math.min(7.2, player.y + (iy / iMag) * spd * dt));
+    player.moving = true;
+    player.walkPhase += dt * 11;
+    followPlayer = true;
+  } else {
+    player.moving = false;
+  }
+
+  if (followPlayer) {
+    const pp = iso(player.x, player.y, player.z);
+    camX += (pp.x - camX) * 0.12;
+    camY += (pp.y - 55 - camY) * 0.12;
+  }
+
+  activeSpot = null;
+  for (const s of spots) {
+    if (Math.hypot(player.x - s.x, player.y - s.y) < s.radius) {
+      activeSpot = s;
+      break;
+    }
+  }
+  if (activeSpot) {
+    interactBtn.style.display = 'block';
+    interactBtn.textContent = activeSpot.label;
+  } else {
+    interactBtn.style.display = 'none';
+  }
+
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  if (isDusk) {
+    bgGrad.addColorStop(0, '#172033');
+    bgGrad.addColorStop(1, '#26344d');
+  } else {
+    bgGrad.addColorStop(0, '#7dd3fc');
+    bgGrad.addColorStop(1, '#bae6fd');
+  }
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W / 2 - camX * zoom, H / 2 - camY * zoom);
+  ctx.scale(zoom, zoom);
+
+  drawGroundAndProps();
+  drawSurroundingBuildings();
+  drawVehicles();
+  drawMainSkyscraper();
+  drawLeftStairs();
+  drawExit5AndRightStairs();
+
+  drawTree(-4.8, 3.3, 0.04, 0.95, false);
+  drawTree(-1.8, 3.6, 0.04, 1.05, true);
+  drawTree(-0.9, 4.4, 0.04, 0.98, true);
+
+  for (let b = 0; b < 7; b++) {
+    drawBike(-7.1 + b * 0.62, 5.4 + b * 0.34, 0.04);
+  }
+
+  drawLamp(-6.5, 4.4, 0.04);
+  drawLamp(-5.2, 4.9, 0.04);
+  drawLamp(-1.3, 5.6, 0.04);
+
+  const chars = [...npcs, player].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  chars.forEach(c => drawPerson(c.x, c.y, c.z, c));
+
+  spots.forEach(s => {
+    const sp = iso(s.x, s.y, 0.05);
+    const pulse = (Math.sin(now * 0.005) + 1) * 0.5;
+    ctx.strokeStyle = activeSpot && activeSpot.id === s.id ? '#fbbf24' : 'rgba(59, 130, 246, 0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(sp.x, sp.y, 12 + pulse * 3, 6 + pulse * 1.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
